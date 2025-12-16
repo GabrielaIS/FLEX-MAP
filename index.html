@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flex Map - Tu Asistente Universitario</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        .gradient-header {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .menu-hamburguesa {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 40;
+        }
+        .menu-hamburguesa.active {
+            display: block;
+        }
+        .menu-content {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 280px;
+            height: 100%;
+            background: white;
+            z-index: 41;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            box-shadow: -4px 0 12px rgba(0,0,0,0.15);
+            overflow-y: auto;
+        }
+        .menu-hamburguesa.active .menu-content {
+            transform: translateX(0);
+        }
+        .nav-btn {
+            transition: all 0.3s ease;
+        }
+        .nav-btn.active {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+        .section {
+            display: none;
+        }
+        .section.active {
+            display: block;
+        }
+        .card {
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 101;
+        }
+        #mapContainer {
+            height: 350px;
+            border-radius: 12px;
+            z-index: 1;
+        }
+        #mapModal {
+            height: 300px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            z-index: 1;
+        }
+        .task-item {
+            transition: all 0.3s ease;
+        }
+        .task-item:hover {
+            transform: translateX(4px);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-green-50 to-emerald-50 h-screen overflow-hidden">
+    <div class="h-full flex flex-col bg-white max-w-2xl mx-auto">
+        <!-- Header -->
+        <div class="gradient-header text-white px-6 py-6 flex items-center justify-between shadow-lg">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-2xl font-bold">Flex Map</h1>
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
+                    </svg>
+                </div>
+                <p class="text-emerald-100 text-xs mt-1">Tu asistente universitario completo</p>
+            </div>
+            <button id="btnMenu" class="w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center hover:bg-opacity-30 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Navegación inferior -->
+        <div class="bg-white border-b-2 border-emerald-100 px-4 py-2">
+            <div class="flex justify-around items-center">
+                <button class="nav-btn active flex flex-col items-center gap-1 px-3 py-2 rounded-lg" data-section="inicio">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                    <span class="text-xs font-medium">Inicio</span>
+                </button>
+                <button class="nav-btn flex flex-col items-center gap-1 px-3 py-2 rounded-lg text-emerald-700" data-section="tramites">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    <span class="text-xs font-medium">Trámites</span>
+                </button>
+                <button class="nav-btn flex flex-col items-center gap-1 px-3 py-2 rounded-lg text-emerald-700" data-section="tareas">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+                    </svg>
+                    <span class="text-xs font-medium">Tareas</span>
+                </button>
+                <button class="nav-btn flex flex-col items-center gap-1 px-3 py-2 rounded-lg text-emerald-700" data-section="eventos">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
+                    </svg>
+                    <span class="text-xs font-medium">Eventos</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Contenido Principal -->
+        <div class="flex-1 overflow-y-auto bg-gradient-to-br from-green-50 to-emerald-50">
+            
+            <!-- Sección Inicio -->
+            <div id="inicio" class="section active p-4">
+                <!-- Mapa -->
+                <div id="mapContainer" class="border-2 border-emerald-200 shadow-md mb-4"></div>
+                
+                <!-- Resumen rápido -->
+                <div class="bg-white border-2 border-emerald-200 rounded-xl p-4 mb-4">
+                    <h3 class="font-bold text-emerald-900 mb-3">Resumen de Hoy</h3>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="text-center bg-blue-50 rounded-lg p-3">
+                            <p class="text-2xl font-bold text-blue-600" id="contadorTareasHoy">0</p>
+                            <p class="text-xs text-gray-600">Tareas</p>
+                        </div>
+                        <div class="text-center bg-purple-50 rounded-lg p-3">
+                            <p class="text-2xl font-bold text-purple-600" id="contadorEventosHoy">0</p>
+                            <p class="text-xs text-gray-600">Eventos</p>
+                        </div>
+                        <div class="text-center bg-orange-50 rounded-lg p-3">
+                            <p class="text-2xl font-bold text-orange-600" id="contadorNotasTotal">0</p>
+                            <p class="text-xs text-gray-600">Notas</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accesos rápidos -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="cambiarSeccion('tramites')" class="bg-white border-2 border-emerald-200 rounded-xl p-4 text-center hover:border-emerald-400 transition">
+                        <svg class="w-8 h-8 text-emerald-600 mx-auto mb-2" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                        <p class="text-sm font-medium text-emerald-900">Trámites</p>
+                    </button>
+                    <button onclick="cambiarSeccion('notas')" class="bg-white border-2 border-emerald-200 rounded-xl p-4 text-center hover:border-emerald-400 transition">
+                        <svg class="w-8 h-8 text-emerald-600 mx-auto mb-2" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                        </svg>
+                        <p class="text-sm font-medium text-emerald-900">Notas</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sección Trámites -->
+            <div id="tramites" class="section p-4">
+                <div class="mb-4">
+                    <div class="flex items-center gap-3 bg-emerald-50 rounded-lg px-4 py-3 border border-emerald-200">
+                        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input type="text" id="searchTramites" placeholder="Buscar trámite..." class="flex-1 bg-transparent outline-none text-gray-700 text-sm">
+                    </div>
+                </div>
+
+                <div id="tramitesContainer" class="space-y-3">
+                    <!-- Los trámites se renderizarán aquí -->
+                </div>
+            </div>
+
+            <!-- Sección Tareas -->
+            <div id="tareas" class="section p-4">
+                <div class="bg-white border-2 border-emerald-200 rounded-xl p-4 mb-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-emerald-900">Hoy</h2>
+                            <p id="fechaHoy" class="text-xs text-gray-600">-</p>
+                        </div>
+                        <div class="flex items-center gap-2 bg-blue-100 px-3 py-2 rounded-lg">
+                            <span class="text-xl">🔥</span>
+                            <span id="racha" class="text-lg font-bold text-blue-600">0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-semibold text-emerald-700">Progreso diario</span>
+                            <span id="porcentajeHoy" class="text-xs font-bold text-emerald-600">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="barraProgreso" class="bg-emerald-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="btnAgregarTarea" class="w-full px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm transition mb-4">+ Agregar Tarea</button>
+                
+                <div class="space-y-3" id="tareasContainer">
+                    <!-- Las tareas se renderizarán aquí -->
+                </div>
+            </div>
+
+            <!-- Sección Eventos -->
+            <div id="eventos" class="section p-4">
+                <button id="btnNuevoEvento" class="w-full px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm transition mb-4">+ Nuevo Evento</button>
+                
+                <div id="eventosContainer" class="space-y-3">
+                    <!-- Los eventos se renderizarán aquí -->
+                </div>
+                
+                <div id="mensajeVacioEventos" class="text-center py-8 hidden">
+                    <svg class="w-12 h-12 text-emerald-300 mx-auto mb-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
+                    </svg>
+                    <p class="text-emerald-600 font-medium text-sm">No hay eventos aún</p>
+                </div>
+            </div>
+
+            <!-- Sección Notas -->
+            <div id="notas" class="section p-4">
+                <button id="btnNuevaNota" class="w-full px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm transition mb-4">+ Nueva Nota</button>
+                
+                <div id="notasContainer" class="space-y-3">
+                    <!-- Las notas se renderizarán aquí -->
+                </div>
+                
+                <div id="mensajeVacioNotas" class="text-center py-8 hidden">
+                    <svg class="w-12 h-12 text-emerald-300 mx-auto mb-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    </svg>
+                    <p class="text-emerald-600 font-medium text-sm">No hay notas aún</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Trámite -->
+    <div id="modalTramite" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modalTramiteTitle" class="text-xl font-bold text-emerald-800"></h2>
+                <button id="closeModalTramite" class="text-emerald-500 hover:text-emerald-700 text-2xl">&times;</button>
+            </div>
+            <div class="mb-4">
+                <p class="text-sm text-gray-600 mb-3">
+                    <span class="font-semibold">Ubicación:</span><br>
+                    <span id="modalTramiteLocation">-</span>
+                </p>
+                <p class="text-sm text-gray-600 mb-3">
+                    <span class="font-semibold">Descripción:</span><br>
+                    <span id="modalTramiteDescription">-</span>
+                </p>
+            </div>
+            <div>
+                <p class="font-semibold text-sm text-emerald-700 mb-2">Pasos a seguir:</p>
+                <ol id="modalTramiteSteps" class="list-decimal list-inside text-sm text-gray-600 space-y-1"></ol>
+            </div>
+            <button id="closeBtnTramite" class="mt-6 w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium transition">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Modal Tarea -->
+    <div id="modalTarea" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-emerald-800">Nueva Tarea</h2>
+                <button id="closeModalTarea" class="text-emerald-500 hover:text-emerald-700 text-2xl">&times;</button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-semibold text-emerald-700 mb-2">Tarea</label>
+                    <input type="text" id="inputTarea" placeholder="Escribe tu tarea..." class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-gray-700 focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-emerald-700 mb-2">Fecha</label>
+                    <input type="date" id="inputFechaTarea" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-gray-700 focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-emerald-700 mb-2">Hora (opcional)</label>
+                    <input type="time" id="inputHoraTarea" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-gray-700 focus:outline-none focus:border-emerald-600">
+                </div>
+                <div class="flex gap-3">
+                    <button id="cancelarTarea" class="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg font-medium hover:bg-gray-400 transition">Cancelar</button>
+                    <button id="guardarTarea" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium transition">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Evento -->
+    <div id="modalEvento" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-emerald-800">Nuevo Evento</h2>
+                <button id="closeModalEvento" class="text-emerald-500 hover:text-emerald-700 text-2xl">&times;</button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Nombre del evento</label>
+                    <input id="inputEventoNombre" type="text" placeholder="Ej: Reunión de grupo" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Fecha</label>
+                    <input id="inputEventoFecha" type="date" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Hora</label>
+                    <input id="inputEventoHora" type="time" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Ubicación</label>
+                    <div id="mapModal" class="border-2 border-emerald-300"></div>
+                    <p class="text-xs text-emerald-600 mt-1">📍 Haz clic en el mapa para seleccionar la ubicación</p>
+                    <input id="inputEventoUbicacion" type="text" readonly class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm bg-gray-50 mt-2" placeholder="Selecciona en el mapa">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Participantes</label>
+                    <input id="inputEventoParticipantes" type="text" placeholder="Ej: Juan, María, Pedro" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div class="flex gap-3 mt-4">
+                    <button id="cancelarEvento" class="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg font-medium text-sm hover:bg-gray-400 transition">Cancelar</button>
+                    <button id="guardarEvento" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium text-sm transition">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nota -->
+    <div id="modalNota" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modalNotaTitle" class="text-xl font-bold text-emerald-800">Nueva Nota</h2>
+                <button id="closeModalNota" class="text-emerald-500 hover:text-emerald-700 text-2xl">&times;</button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Título</label>
+                    <input id="inputNotaTitulo" type="text" placeholder="Título de la nota" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700 block mb-1">Contenido</label>
+                    <textarea id="inputNotaContenido" placeholder="Escribe aquí..." rows="6" class="w-full border-2 border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"></textarea>
+                </div>
+                <div class="flex gap-3 mt-4">
+                    <button id="cancelarNota" class="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg font-medium text-sm hover:bg-gray-400 transition">Cancelar</button>
+                    <button id="guardarNota" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium text-sm transition">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menú Hamburguesa -->
+    <div id="menuHamburguesa" class="menu-hamburguesa">
+        <div class="menu-content bg-white">
+            <div class="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-6 py-4 flex justify-between items-center">
+                <h2 class="font-bold text-lg">Menú</h2>
+                <button id="closeMenu" class="text-white hover:text-emerald-100 text-2xl">&times;</button>
+            </div>
+            <nav class="p-4 space-y-2">
+                <button onclick="cambiarSeccion('inicio')" class="w-full text-left px-4 py-3 text-emerald-900 hover:bg-emerald-50 rounded-lg font-medium border-b border-emerald-100 flex items-center gap-3 text-sm">
+                    <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                    Inicio
+                </button>
+                <button onclick="cambiarSeccion('tramites')" class="w-full text-left px-4 py-3 text-emerald-900 hover:bg-emerald-50 rounded-lg font-medium border-b border-emerald-100 flex items-center gap-3 text-sm">
+                    <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    Trámites
+                </button>
+                <button onclick="cambiarSeccion('tareas')" class="w-full text-left px-4 py-3 text-emerald-900 hover:bg-emerald-50 rounded-lg font-medium border-b border-emerald-100 flex items-center gap-3 text-sm">
+                    <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+                    </svg>
+                    Tareas
+                </button>
+                <button onclick="cambiarSeccion('eventos')" class="w-full text-left px-4 py-3 text-emerald-900 hover:bg-emerald-50 rounded-lg font-medium border-b border-emerald-100 flex items-center gap-3 text-sm">
+                    <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
+                    </svg>
+                    Eventos
+                </button>
+                <button onclick="cambiarSeccion('notas')" class="w-full text-left px-4 py-3 text-emerald-900 hover:bg-emerald-50 rounded-lg font-medium flex items-center gap-3 text-sm">
+                    <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    </svg>
+                    Notas
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let map, mapModal;
+        let eventoMarker = null;
+        let tareas = JSON.parse(localStorage.getItem('tareas')) || [];
+        let eventos = JSON.parse(localStorage.getItem('eventos')) || [];
+        let notas = JSON.parse(localStorage.getItem('notas')) || [];
+        let editandoNotaId = null;
+
+        // Datos de trámites universitarios
+        const tramites = [
+            {
+                id: 1,
+                nombre: "Matrícula Regular",
+                ubicacion: "Secretaría Académica - Edificio A",
+                descripcion: "Proceso de matrícula para estudiantes regulares del semestre actual",
+                pasos: [
+                    "Revisar horarios disponibles en el portal",
+                    "Seleccionar cursos según malla curricular",
+                    "Verificar requisitos previos cumplidos",
+                    "Confirmar matrícula en ventanilla",
+                    "Realizar pago en caja"
+                ],
+                coords: [-12.0464, -77.0428]
+            },
+            {
+                id: 2,
+                nombre: "Solicitud de Certificados",
+                ubicacion: "Registro Académico - Edificio B",
+                descripcion: "Solicitud de certificados de estudios y constancias",
+                pasos: [
+                    "Completar formulario de solicitud",
+                    "Presentar DNI o carnet universitario",
+                    "Realizar pago en caja",
+                    "Esperar 3 días hábiles",
+                    "Recoger documento en ventanilla"
+                ],
+                coords: [-12.0466, -77.0430]
+            },
+            {
+                id: 3,
+                nombre: "Retiro de Curso",
+                ubicacion: "Dirección de Escuela - Edificio C",
+                descripcion: "Procedimiento para retiro de cursos en el semestre",
+                pasos: [
+                    "Solicitar cita con director de escuela",
+                    "Presentar solicitud fundamentada",
+                    "Obtener firma de docente del curso",
+                    "Entregar documentos en secretaría",
+                    "Verificar actualización en sistema"
+                ],
+                coords: [-12.0468, -77.0432]
+            },
+            {
+                id: 4,
+                nombre: "Carnet Universitario",
+                ubicacion: "Oficina de Servicios Estudiantiles",
+                descripcion: "Emisión y renovación del carnet universitario",
+                pasos: [
+                    "Llevar foto tamaño carnet reciente",
+                    "Presentar recibo de matrícula vigente",
+                    "Pagar derecho de emisión",
+                    "Esperar 5 días hábiles",
+                    "Recoger carnet con DNI"
+                ],
+                coords: [-12.0470, -77.0426]
+            },
+            {
+                id: 5,
+                nombre: "Convalidación de Cursos",
+                ubicacion: "Coordinación Académica - Edificio D",
+                descripcion: "Proceso de convalidación de cursos de otras instituciones",
+                pasos: [
+                    "Solicitar sílabos de cursos a convalidar",
+                    "Presentar certificado de notas legalizado",
+                    "Llenar formulario de convalidación",
+                    "Esperar evaluación del comité académico",
+                    "Recibir resolución en 15 días hábiles"
+                ],
+                coords: [-12.0462, -77.0434]
+            },
+            {
+                id: 6,
+                nombre: "Práctica Pre-profesional",
+                ubicacion: "Oficina de Prácticas - Edificio E",
+                descripcion: "Registro y validación de prácticas pre-profesionales",
+                pasos: [
+                    "Haber aprobado 120 créditos mínimo",
+                    "Presentar carta de aceptación de empresa",
+                    "Registrar datos en plataforma digital",
+                    "Asignar supervisor académico",
+                    "Entregar informes mensuales"
+                ],
+                coords: [-12.0472, -77.0424]
+            }
+        ];
+
+        // Inicializar aplicación
+        document.addEventListener('DOMContentLoaded', function() {
+            inicializarMapa();
+            inicializarMapaModal();
+            cargarTramites();
+            actualizarContadores();
+            renderizarTareas();
+            renderizarEventos();
+            renderizarNotas();
+            configurarEventos();
+            actualizarFechaHoy();
+        });
+
+        // Inicializar mapa principal
+        function inicializarMapa() {
+            map = L.map('mapContainer').setView([-8.114646, -79.039162], 17);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Agregar marcadores de trámites
+            tramites.forEach(tramite => {
+                L.marker(tramite.coords).addTo(map)
+                    .bindPopup(`<b>${tramite.nombre}</b><br>${tramite.ubicacion}`);
+            });
+
+            setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        // Inicializar mapa del modal
+        function inicializarMapaModal() {
+            mapModal = L.map('mapModal').setView([-8.114646, -79.039162], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(mapModal);
+
+            mapModal.on('click', function(e) {
+                if (eventoMarker) {
+                    mapModal.removeLayer(eventoMarker);
+                }
+                eventoMarker = L.marker(e.latlng).addTo(mapModal);
+                document.getElementById('inputEventoUbicacion').value = 
+                    `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+            });
+        }
+
+        // Cargar trámites
+        function cargarTramites() {
+            const container = document.getElementById('tramitesContainer');
+            container.innerHTML = tramites.map(tramite => `
+                <div class="card bg-white border-2 border-emerald-200 rounded-xl p-4 cursor-pointer" onclick="abrirModalTramite(${tramite.id})">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-emerald-100 rounded-lg p-2">
+                            <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="font-semibold text-emerald-900 text-sm mb-1">${tramite.nombre}</h3>
+                            <p class="text-xs text-gray-600 flex items-center gap-1">
+                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                                </svg>
+                                ${tramite.ubicacion}
+                            </p>
+                        </div>
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </div>
+                </div>
+            `).join('');
+
+            // Búsqueda de trámites
+            document.getElementById('searchTramites').addEventListener('input', function(e) {
+                const busqueda = e.target.value.toLowerCase();
+                const tramitesFiltrados = tramites.filter(t => 
+                    t.nombre.toLowerCase().includes(busqueda) ||
+                    t.ubicacion.toLowerCase().includes(busqueda)
+                );
+                
+                container.innerHTML = tramitesFiltrados.map(tramite => `
+                    <div class="card bg-white border-2 border-emerald-200 rounded-xl p-4 cursor-pointer" onclick="abrirModalTramite(${tramite.id})">
+                        <div class="flex items-start gap-3">
+                            <div class="bg-emerald-100 rounded-lg p-2">
+                                <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                                </svg>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-emerald-900 text-sm mb-1">${tramite.nombre}</h3>
+                                <p class="text-xs text-gray-600 flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                                    </svg>
+                                    ${tramite.ubicacion}
+                                </p>
+                            </div>
+                            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </div>
+                    </div>
+                `).join('');
+            });
+        }
+
+        // Abrir modal de trámite
+        function abrirModalTramite(id) {
+            const tramite = tramites.find(t => t.id === id);
+            if (!tramite) return;
+
+            document.getElementById('modalTramiteTitle').textContent = tramite.nombre;
+            document.getElementById('modalTramiteLocation').textContent = tramite.ubicacion;
+            document.getElementById('modalTramiteDescription').textContent = tramite.descripcion;
+            
+            const stepsHTML = tramite.pasos.map(paso => `<li>${paso}</li>`).join('');
+            document.getElementById('modalTramiteSteps').innerHTML = stepsHTML;
+            
+            document.getElementById('modalTramite').classList.add('active');
+        }
+
+        // Configurar eventos
+        function configurarEventos() {
+            // Navegación
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const seccion = this.dataset.section;
+                    cambiarSeccion(seccion);
+                });
+            });
+
+            // Menú hamburguesa
+            document.getElementById('btnMenu').addEventListener('click', () => {
+                document.getElementById('menuHamburguesa').classList.add('active');
+            });
+
+            document.getElementById('closeMenu').addEventListener('click', () => {
+                document.getElementById('menuHamburguesa').classList.remove('active');
+            });
+
+            document.getElementById('menuHamburguesa').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('active');
+                }
+            });
+
+            // Modal Trámite
+            document.getElementById('closeModalTramite').addEventListener('click', () => {
+                document.getElementById('modalTramite').classList.remove('active');
+            });
+            document.getElementById('closeBtnTramite').addEventListener('click', () => {
+                document.getElementById('modalTramite').classList.remove('active');
+            });
+
+            // Modal Tarea
+            document.getElementById('btnAgregarTarea').addEventListener('click', abrirModalTarea);
+            document.getElementById('closeModalTarea').addEventListener('click', cerrarModalTarea);
+            document.getElementById('cancelarTarea').addEventListener('click', cerrarModalTarea);
+            document.getElementById('guardarTarea').addEventListener('click', guardarTarea);
+
+            // Modal Evento
+            document.getElementById('btnNuevoEvento').addEventListener('click', abrirModalEvento);
+            document.getElementById('closeModalEvento').addEventListener('click', cerrarModalEvento);
+            document.getElementById('cancelarEvento').addEventListener('click', cerrarModalEvento);
+            document.getElementById('guardarEvento').addEventListener('click', guardarEvento);
+
+            // Modal Nota
+            document.getElementById('btnNuevaNota').addEventListener('click', () => abrirModalNota());
+            document.getElementById('closeModalNota').addEventListener('click', cerrarModalNota);
+            document.getElementById('cancelarNota').addEventListener('click', cerrarModalNota);
+            document.getElementById('guardarNota').addEventListener('click', guardarNota);
+
+            // Configurar fecha de hoy por defecto
+            const hoy = new Date().toISOString().split('T')[0];
+            document.getElementById('inputFechaTarea').value = hoy;
+            document.getElementById('inputEventoFecha').value = hoy;
+        }
+
+        // Cambiar sección
+        function cambiarSeccion(seccion) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(seccion).classList.add('active');
+            const btn = document.querySelector(`[data-section="${seccion}"]`);
+            if (btn) btn.classList.add('active');
+
+            document.getElementById('menuHamburguesa').classList.remove('active');
+
+            if (seccion === 'inicio') {
+                setTimeout(() => map.invalidateSize(), 100);
+            }
+        }
+
+        // TAREAS
+        function abrirModalTarea() {
+            document.getElementById('inputTarea').value = '';
+            document.getElementById('inputFechaTarea').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inputHoraTarea').value = '';
+            document.getElementById('modalTarea').classList.add('active');
+        }
+
+        function cerrarModalTarea() {
+            document.getElementById('modalTarea').classList.remove('active');
+        }
+
+        function guardarTarea() {
+            const texto = document.getElementById('inputTarea').value.trim();
+            const fecha = document.getElementById('inputFechaTarea').value;
+            const hora = document.getElementById('inputHoraTarea').value;
+
+            if (!texto || !fecha) {
+                alert('Por favor completa todos los campos obligatorios');
+                return;
+            }
+
+            const tarea = {
+                id: Date.now(),
+                texto,
+                fecha,
+                hora,
+                completada: false
+            };
+
+            tareas.push(tarea);
+            localStorage.setItem('tareas', JSON.stringify(tareas));
+            renderizarTareas();
+            actualizarContadores();
+            cerrarModalTarea();
+        }
+
+        function toggleTarea(id) {
+            const tarea = tareas.find(t => t.id === id);
+            if (tarea) {
+                tarea.completada = !tarea.completada;
+                localStorage.setItem('tareas', JSON.stringify(tareas));
+                renderizarTareas();
+                actualizarContadores();
+            }
+        }
+
+        function eliminarTarea(id) {
+            if (confirm('¿Eliminar esta tarea?')) {
+                tareas = tareas.filter(t => t.id !== id);
+                localStorage.setItem('tareas', JSON.stringify(tareas));
+                renderizarTareas();
+                actualizarContadores();
+            }
+        }
+
+        function renderizarTareas() {
+            const container = document.getElementById('tareasContainer');
+            const hoy = new Date().toISOString().split('T')[0];
+            
+            const tareasHoy = tareas.filter(t => t.fecha === hoy);
+            const tareasFuturas = tareas.filter(t => t.fecha > hoy);
+            const tareasPasadas = tareas.filter(t => t.fecha < hoy && !t.completada);
+
+            let html = '';
+
+            if (tareasHoy.length > 0) {
+                html += '<h3 class="text-sm font-bold text-emerald-800 mb-2">Hoy</h3>';
+                html += tareasHoy.map(t => crearTareaHTML(t)).join('');
+            }
+
+            if (tareasPasadas.length > 0) {
+                html += '<h3 class="text-sm font-bold text-red-800 mb-2 mt-4">Pendientes</h3>';
+                html += tareasPasadas.map(t => crearTareaHTML(t)).join('');
+            }
+
+            if (tareasFuturas.length > 0) {
+                html += '<h3 class="text-sm font-bold text-gray-800 mb-2 mt-4">Próximas</h3>';
+                html += tareasFuturas.map(t => crearTareaHTML(t)).join('');
+            }
+
+            if (tareas.length === 0) {
+                html = '<p class="text-center text-gray-500 text-sm py-8">No hay tareas aún</p>';
+            }
+
+            container.innerHTML = html;
+        }
+
+        function crearTareaHTML(tarea) {
+            const fecha = new Date(tarea.fecha + 'T00:00:00');
+            const fechaTexto = fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+            
+            return `
+                <div class="task-item bg-white border-2 border-emerald-200 rounded-xl p-3 flex items-center gap-3">
+                    <input type="checkbox" ${tarea.completada ? 'checked' : ''} 
+                        onchange="toggleTarea(${tarea.id})"
+                        class="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500">
+                    <div class="flex-1">
+                        <p class="text-sm ${tarea.completada ? 'line-through text-gray-500' : 'text-gray-800'}">${tarea.texto}</p>
+                        <p class="text-xs text-gray-500 mt-1">
+                            ${fechaTexto} ${tarea.hora ? `• ${tarea.hora}` : ''}
+                        </p>
+                    </div>
+                    <button onclick="eliminarTarea(${tarea.id})" class="text-red-500 hover:text-red-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                        </svg>
+                    </button>
+                </div>
+            `;
+        }
+
+        // EVENTOS
+        function abrirModalEvento() {
+            document.getElementById('inputEventoNombre').value = '';
+            document.getElementById('inputEventoFecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inputEventoHora').value = '';
+            document.getElementById('inputEventoUbicacion').value = '';
+            document.getElementById('inputEventoParticipantes').value = '';
+            
+            if (eventoMarker) {
+                mapModal.removeLayer(eventoMarker);
+                eventoMarker = null;
+            }
+            
+            document.getElementById('modalEvento').classList.add('active');
+            setTimeout(() => mapModal.invalidateSize(), 100);
+        }
+
+        function cerrarModalEvento() {
+            document.getElementById('modalEvento').classList.remove('active');
+        }
+
+        function guardarEvento() {
+            const nombre = document.getElementById('inputEventoNombre').value.trim();
+            const fecha = document.getElementById('inputEventoFecha').value;
+            const hora = document.getElementById('inputEventoHora').value;
+            const ubicacion = document.getElementById('inputEventoUbicacion').value;
+            const participantes = document.getElementById('inputEventoParticipantes').value.trim();
+
+            if (!nombre || !fecha || !hora || !ubicacion) {
+                alert('Por favor completa todos los campos obligatorios');
+                return;
+            }
+
+            const evento = {
+                id: Date.now(),
+                nombre,
+                fecha,
+                hora,
+                ubicacion,
+                participantes
+            };
+
+            eventos.push(evento);
+            localStorage.setItem('eventos', JSON.stringify(eventos));
+            renderizarEventos();
+            actualizarContadores();
+            cerrarModalEvento();
+        }
+
+        function eliminarEvento(id) {
+            if (confirm('¿Eliminar este evento?')) {
+                eventos = eventos.filter(e => e.id !== id);
+                localStorage.setItem('eventos', JSON.stringify(eventos));
+                renderizarEventos();
+                actualizarContadores();
+            }
+        }
+
+        function renderizarEventos() {
+            const container = document.getElementById('eventosContainer');
+            const mensajeVacio = document.getElementById('mensajeVacioEventos');
+
+            if (eventos.length === 0) {
+                container.innerHTML = '';
+                mensajeVacio.classList.remove('hidden');
+                return;
+            }
+
+            mensajeVacio.classList.add('hidden');
+            
+            const eventosOrdenados = [...eventos].sort((a, b) => {
+                return new Date(a.fecha + ' ' + a.hora) - new Date(b.fecha + ' ' + b.hora);
+            });
+
+            container.innerHTML = eventosOrdenados.map(evento => {
+                const fecha = new Date(evento.fecha + 'T00:00:00');
+                const fechaTexto = fecha.toLocaleDateString('es-ES', { 
+                    weekday: 'short', 
+                    day: 'numeric', 
+                    month: 'short' 
+                });
+
+                return `
+                    <div class="bg-white border-2 border-purple-200 rounded-xl p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <h3 class="font-semibold text-purple-900">${evento.nombre}</h3>
+                            <button onclick="eliminarEvento(${evento.id})" class="text-red-500 hover:text-red-700">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="space-y-1 text-xs text-gray-600">
+                            <p class="flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
+                                </svg>
+                                ${fechaTexto} • ${evento.hora}
+                            </p>
+                            <p class="flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                                </svg>
+                                ${evento.ubicacion}
+                            </p>
+                            ${evento.participantes ? `
+                                <p class="flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                                    </svg>
+                                    ${evento.participantes}
+                                </p>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // NOTAS
+        function abrirModalNota(id = null) {
+            editandoNotaId = id;
+            
+            if (id) {
+                const nota = notas.find(n => n.id === id);
+                document.getElementById('modalNotaTitle').textContent = 'Editar Nota';
+                document.getElementById('inputNotaTitulo').value = nota.titulo;
+                document.getElementById('inputNotaContenido').value = nota.contenido;
+            } else {
+                document.getElementById('modalNotaTitle').textContent = 'Nueva Nota';
+                document.getElementById('inputNotaTitulo').value = '';
+                document.getElementById('inputNotaContenido').value = '';
+            }
+            
+            document.getElementById('modalNota').classList.add('active');
+        }
+
+        function cerrarModalNota() {
+            document.getElementById('modalNota').classList.remove('active');
+            editandoNotaId = null;
+        }
+
+        function guardarNota() {
+            const titulo = document.getElementById('inputNotaTitulo').value.trim();
+            const contenido = document.getElementById('inputNotaContenido').value.trim();
+
+            if (!titulo || !contenido) {
+                alert('Por favor completa todos los campos');
+                return;
+            }
+
+            if (editandoNotaId) {
+                const nota = notas.find(n => n.id === editandoNotaId);
+                nota.titulo = titulo;
+                nota.contenido = contenido;
+                nota.fechaModificacion = new Date().toISOString();
+            } else {
+                const nota = {
+                    id: Date.now(),
+                    titulo,
+                    contenido,
+                    fechaCreacion: new Date().toISOString()
+                };
+                notas.push(nota);
+            }
+
+            localStorage.setItem('notas', JSON.stringify(notas));
+            renderizarNotas();
+            actualizarContadores();
+            cerrarModalNota();
+        }
+
+        function eliminarNota(id) {
+            if (confirm('¿Eliminar esta nota?')) {
+                notas = notas.filter(n => n.id !== id);
+                localStorage.setItem('notas', JSON.stringify(notas));
+                renderizarNotas();
+                actualizarContadores();
+            }
+        }
+
+        function renderizarNotas() {
+            const container = document.getElementById('notasContainer');
+            const mensajeVacio = document.getElementById('mensajeVacioNotas');
+
+            if (notas.length === 0) {
+                container.innerHTML = '';
+                mensajeVacio.classList.remove('hidden');
+                return;
+            }
+
+            mensajeVacio.classList.add('hidden');
+            
+            const notasOrdenadas = [...notas].sort((a, b) => {
+                const fechaA = new Date(a.fechaModificacion || a.fechaCreacion);
+                const fechaB = new Date(b.fechaModificacion || b.fechaCreacion);
+                return fechaB - fechaA;
+            });
+
+            container.innerHTML = notasOrdenadas.map(nota => {
+                const fecha = new Date(nota.fechaModificacion || nota.fechaCreacion);
+                const fechaTexto = fecha.toLocaleDateString('es-ES', { 
+                    day: 'numeric', 
+                    month: 'short',
+                    year: 'numeric'
+                });
+
+                return `
+                    <div class="bg-white border-2 border-orange-200 rounded-xl p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <h3 class="font-semibold text-orange-900">${nota.titulo}</h3>
+                            <div class="flex gap-2">
+                                <button onclick="abrirModalNota(${nota.id})" class="text-emerald-500 hover:text-emerald-700">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </button>
+                                <button onclick="eliminarNota(${nota.id})" class="text-red-500 hover:text-red-700">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-sm text-gray-700 mb-2 line-clamp-3">${nota.contenido}</p>
+                        <p class="text-xs text-gray-500">${fechaTexto}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Actualizar contadores
+        function actualizarContadores() {
+            const hoy = new Date().toISOString().split('T')[0];
+            
+            const tareasHoy = tareas.filter(t => t.fecha === hoy && !t.completada).length;
+            const eventosHoy = eventos.filter(e => e.fecha === hoy).length;
+            const totalNotas = notas.length;
+
+            document.getElementById('contadorTareasHoy').textContent = tareasHoy;
+            document.getElementById('contadorEventosHoy').textContent = eventosHoy;
+            document.getElementById('contadorNotasTotal').textContent = totalNotas;
+
+            // Actualizar progreso
+            const tareasHoyTotal = tareas.filter(t => t.fecha === hoy).length;
+            const tareasCompletadas = tareas.filter(t => t.fecha === hoy && t.completada).length;
+            const porcentaje = tareasHoyTotal > 0 ? Math.round((tareasCompletadas / tareasHoyTotal) * 100) : 0;
+            
+            document.getElementById('porcentajeHoy').textContent = `${porcentaje}%`;
+            document.getElementById('barraProgreso').style.width = `${porcentaje}%`;
+
+            // Racha (ejemplo simple)
+            const racha = calcularRacha();
+            document.getElementById('racha').textContent = racha;
+        }
+
+        function calcularRacha() {
+            // Implementación simple de racha
+            const hoy = new Date();
+            let racha = 0;
+            let fecha = new Date(hoy);
+
+            while (true) {
+                const fechaStr = fecha.toISOString().split('T')[0];
+                const tareasDelDia = tareas.filter(t => t.fecha === fechaStr);
+                const todasCompletadas = tareasDelDia.length > 0 && 
+                    tareasDelDia.every(t => t.completada);
+
+                if (todasCompletadas) {
+                    racha++;
+                    fecha.setDate(fecha.getDate() - 1);
+                } else {
+                    break;
+                }
+
+                if (racha > 30) break; // Límite de seguridad
+            }
+
+            return racha;
+        }
+
+        function actualizarFechaHoy() {
+            const hoy = new Date();
+            const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const fechaTexto = hoy.toLocaleDateString('es-ES', opciones);
+            document.getElementById('fechaHoy').textContent = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
+        }
+    </script>
+</body>
+</html>
